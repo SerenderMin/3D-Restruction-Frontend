@@ -36,7 +36,8 @@ export const state = {
   images: 0,           // 上传返回的图片数
   t0: 0,               // 触发重建时间戳（ms）
   progress: null,      // 任务进度 0-100（B 端可选字段）
-  pointCloudName: null, // 本地导入的点云文件名（PREVIEW 阶段）
+  pointCloudName: null, // 本地导入的文件名（PREVIEW 阶段）
+  previewKind: null,     // 本地导入类型：points | model（PREVIEW 阶段）
 };
 
 const listeners = new Set();
@@ -69,5 +70,6 @@ export function resetState() {
     t0: 0,
     progress: null,
     pointCloudName: null,
+    previewKind: null,
   });
 }

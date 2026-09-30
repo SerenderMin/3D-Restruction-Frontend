@@ -503,6 +503,7 @@ body {
   transition: transform var(--t-slow) var(--e-out) .04s, opacity var(--t-med) var(--e-out) .04s;
 }
 .index.open .index-in { transform: none; opacity: 1; }
+.index-in.narrow { width: min(30rem, calc(100vw - 5.5rem)); }
 .index-top {
   display: flex; align-items: baseline; justify-content: space-between;
   border-bottom: 1px solid var(--hair); padding-bottom: 0.875rem;

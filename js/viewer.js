@@ -87,17 +87,26 @@ export function loadModel(url) {
   });
 }
 
-/** 点云归一化后的目标尺寸：无论源文件单位如何，都缩放到一致的可视大小 */
-const CLOUD_SIZE = 10;
+/** 展示本地导入的 GLB 场景对象（已解析，不经过 URL 加载） */
+export function showModel(object) {
+  if (currentModel) clearModel();
+  currentModel = object;
+  normalizeObject(object);
+  frameObject(object);
+  scene.add(object);
+}
+
+/** 归一化后的目标尺寸：无论源文件单位如何，都缩放到一致的可视大小 */
+const MODEL_SIZE = 10;
 
 /** 展示本地导入的点云对象：归一化尺寸 → 按包围盒设置点大小 → 自动取景 */
 export function showPoints(obj) {
   if (currentModel) clearModel();
   currentModel = obj;
-  normalizeCloud(obj);
+  normalizeObject(obj);
   obj.traverse((o) => {
     if (o.isPoints && o.material && o.material.isPointsMaterial) {
-      o.material.size = Math.max(CLOUD_SIZE * 0.004, 0.001);
+      o.material.size = Math.max(MODEL_SIZE * 0.004, 0.001);
       o.material.needsUpdate = true;
     }
   });
@@ -106,19 +115,18 @@ export function showPoints(obj) {
 }
 
 /**
- * 把点云居中并缩放到统一尺寸。
- * PLY/PCD/XYZ 里的顶点是源文件的原始坐标（常见毫米或大地坐标系，量级 10^4~10^6），
- * Three.js 的 PLYLoader/PCDLoader 不做任何单位换算。若直接用原始 maxDim 取景，
- * 包围盒会巨大、相机被推到极远处（视觉上「点云过大 / 相机过远」）。
- * 这里统一归一到 CLOUD_SIZE，让展示效果与 meshlab 的「正常大小」一致。
+ * 把对象居中并缩放到统一尺寸（点云与 GLB 通用）。
+ * 源文件坐标常带原始量级（毫米或大地坐标系，10^4~10^6）或任意单位，
+ * 直接按原始 maxDim 取景会让模型过大/过小；这里统一归一到 MODEL_SIZE，
+ * 使不同来源的模型/点云展示尺寸一致，并居中于原点。
  */
-function normalizeCloud(obj) {
+function normalizeObject(obj) {
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z);
   if (!maxDim || !isFinite(maxDim)) return;
-  const s = CLOUD_SIZE / maxDim;
+  const s = MODEL_SIZE / maxDim;
   obj.position.sub(center);
   obj.scale.multiplyScalar(s);
 }

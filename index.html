@@ -143,6 +143,7 @@
     <p class="hud-r">
       <span id="user-name">RECON LAB</span><i>/</i>
       <span id="clock-sm">00:00:00</span><i>/</i>
+      <button class="tb" id="btn-login">LOGIN</button><i>/</i>
       <button class="tb" id="btn-help">HELP</button><i>/</i>
       <button class="tb" id="btn-reinit">REINITIALIZE</button>
     </p>
@@ -163,7 +164,7 @@
         <li class="set-row"><div class="set-t"><b>选择图片</b><i>KEY O / 点击「选择图片」</i><em>支持多选与拖拽，按选择顺序编号，顺序影响重建结果</em></div></li>
         <li class="set-row"><div class="set-t"><b>上传并重建</b><i>KEY ENTER</i><em>依次执行 上传 → 触发重建 → 轮询任务 → 加载模型</em></div></li>
         <li class="set-row"><div class="set-t"><b>查看模型</b><i>鼠标拖拽 / 滚轮</i><em>左键旋转、滚轮缩放、右键平移，自动取景</em></div></li>
-        <li class="set-row"><div class="set-t"><b>导入点云</b><i>KEY P / 点击「导入点云」</i><em>本地 PLY / PCD / XYZ / TXT / CSV 点云直接预览，不经过后端重建</em></div></li>
+        <li class="set-row"><div class="set-t"><b>导入点云</b><i>KEY P / 点击「导入点云」</i><em>本地 PLY / PCD / XYZ / TXT / CSV 点云或 GLB 模型直接预览，不经过后端重建</em></div></li>
         <li class="set-row"><div class="set-t"><b>重置</b><i>KEY R</i><em>停止轮询、清空图片、移除模型、释放资源</em></div></li>
         <li class="set-row"><div class="set-t"><b>GET /api/health</b><i>健康检查</i><em>页面加载时调用，确认后端存活</em></div></li>
         <li class="set-row"><div class="set-t"><b>POST /api/upload</b><i>FormData: files + project_name</i><em>字段名必须为 files，返回 project_id</em></div></li>
@@ -212,6 +213,29 @@
     </div>
   </div>
 
+  <div class="index" id="login" hidden>
+    <div class="index-in narrow">
+      <div class="index-top">
+        <p class="index-h">ACCOUNT<i>/</i><span id="auth-status">未登录</span></p>
+        <button class="tb" id="login-close">CLOSE ✕</button>
+      </div>
+      <ul class="set-list">
+        <li class="set-row">
+          <div class="set-t"><b>用户名</b><i>USERNAME</i><em>≥ 3 位</em></div>
+          <input class="set-input" type="text" id="login-user" placeholder="username" autocomplete="username" spellcheck="false">
+        </li>
+        <li class="set-row">
+          <div class="set-t"><b>密码</b><i>PASSWORD</i><em>≥ 6 位</em></div>
+          <input class="set-input" type="password" id="login-pass" placeholder="password" autocomplete="current-password">
+        </li>
+        <li class="set-row set-actions">
+          <button class="tc-btn" id="btn-register">注册</button>
+          <button class="tc-btn" id="btn-login-submit">登录</button>
+        </li>
+      </ul>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden>
     <span class="toast-mark"></span>
     <p class="toast-text" id="toast-text"></p>
@@ -220,7 +244,7 @@
 </div>
 
 <input type="file" id="file-input" accept="image/*" multiple hidden>
-<input type="file" id="pc-input" accept=".ply,.pcd,.xyz,.txt,.csv" hidden>
+<input type="file" id="pc-input" accept=".ply,.pcd,.xyz,.txt,.csv,.glb" hidden>
 
 <div class="loader" id="loader">
   <div class="loader-box">

@@ -3,6 +3,7 @@
  * 负责把 state / api / upload / poll / viewer / ui 各模块串起来。
  */
 import * as config from './config.js';
+import * as auth from './auth.js';
 import { state, setState, resetState, PHASE } from './state.js';
 import * as api from './api.js';
 import * as upload from './upload.js';
@@ -41,6 +42,7 @@ function snapshot() {
     selectedCount: upload.count(),
     totalBytesStr: upload.formatBytes(upload.totalBytes()),
     pointCloudName: state.pointCloudName,
+    previewKind: state.previewKind,
     hasModel: viewer.hasModel(),
   };
 }
@@ -48,6 +50,7 @@ function snapshot() {
 function render() {
   ui.render(snapshot());
   ui.renderGallery(upload.snapshot(), upload.formatBytes(upload.totalBytes()));
+  ui.renderAuth({ authed: !!auth.getToken(), name: auth.getUsername() });
 }
 
 /* ----------------------------- 引导 ----------------------------- */
@@ -103,6 +106,13 @@ async function run() {
     render();
     poll.startPolling({ onTick, onDone, onFail });
   } catch (e) {
+    if (e.status === 401) {
+      setState(PHASE.READY);
+      render();
+      ui.toast('请先登录', 'warn');
+      ui.openOverlay(ui.$.login);
+      return;
+    }
     fail(e.message);
   }
 }
@@ -224,20 +234,28 @@ function onFiles(fileList) {
 async function onPointCloudFile(file) {
   if (!file) return;
   if (!pointcloud.supports(file.name)) {
-    ui.toast('不支持的格式，请选择 PLY / PCD / XYZ / TXT / CSV', 'warn');
+    ui.toast('不支持的格式，请选择 PLY / PCD / XYZ / TXT / CSV / GLB', 'warn');
     return;
   }
   try {
-    const { object, count } = await pointcloud.parse(file);
+    const { object, kind, count } = await pointcloud.parse(file);
     poll.stopPolling();
-    viewer.showPoints(object);
-    setState(PHASE.PREVIEW, {
-      points: count, pointCloudName: file.name, error: null,
+    const patch = {
+      pointCloudName: file.name, previewKind: kind, error: null,
       project_id: null, task_id: null, task_status: null, images: 0, progress: null,
-    });
-    ui.toast(`已导入点云：${count.toLocaleString('en-US')} 点`, 'ok');
+    };
+    if (kind === 'model') {
+      viewer.showModel(object);
+      patch.points = null;
+      ui.toast(`已导入模型：${file.name}`, 'ok');
+    } else {
+      viewer.showPoints(object);
+      patch.points = count;
+      ui.toast(`已导入点云：${count.toLocaleString('en-US')} 点`, 'ok');
+    }
+    setState(PHASE.PREVIEW, patch);
   } catch (e) {
-    ui.toast(`点云解析失败：${e.message || '未知错误'}`, 'err');
+    ui.toast(`解析失败：${e.message || '未知错误'}`, 'err');
   }
   render();
 }
@@ -279,6 +297,14 @@ function bindEvents() {
     $.prefAuth.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
     b.classList.add('on');
   });
+
+  // 登录 / 鉴权
+  $.btnLogin.addEventListener('click', onAuthAction);
+  $.loginClose.addEventListener('click', () => ui.closeOverlay($.login));
+  $.btnLoginSubmit.addEventListener('click', doLogin);
+  $.btnRegister.addEventListener('click', doRegister);
+  $.loginUser.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+  $.loginPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 
   // 重新初始化（重新健康检查）
   $.btnReinit.addEventListener('click', () => bootstrap());
@@ -339,4 +365,66 @@ function saveSettings() {
   // 后端地址改变才重新做健康检查
   if (config.prefs.apiBase !== oldApi) bootstrap();
   else render();
+}
+
+/* ----------------------------- 鉴权：登录 / 注册 / 退出 ----------------------------- */
+
+function onAuthAction() {
+  if (auth.getToken()) return logout();
+  ui.openOverlay(ui.$.login);
+}
+
+function logout() {
+  auth.clearToken();
+  auth.clearUsername();
+  render();
+  ui.toast('已退出登录', 'ok');
+}
+
+async function doLogin() {
+  const u = ui.$.loginUser.value.trim();
+  const p = ui.$.loginPass.value;
+  if (!u || !p) { ui.toast('请输入用户名与密码', 'warn'); return; }
+  setAuthBusy(true);
+  try {
+    const res = await api.login(u, p);
+    auth.setToken(res.token);
+    auth.setUsername(res.username || u);
+    config.savePrefs({ useAuth: true });
+    ui.$.loginPass.value = '';
+    ui.closeOverlay(ui.$.login);
+    ui.toast(`已登录：${res.username || u}`, 'ok');
+  } catch (e) {
+    ui.toast(e.message, 'err');
+  } finally {
+    setAuthBusy(false);
+    render();
+  }
+}
+
+async function doRegister() {
+  const u = ui.$.loginUser.value.trim();
+  const p = ui.$.loginPass.value;
+  if (!u || !p) { ui.toast('请输入用户名与密码', 'warn'); return; }
+  setAuthBusy(true);
+  try {
+    await api.register(u, p);
+    const res = await api.login(u, p); // 注册成功后自动登录
+    auth.setToken(res.token);
+    auth.setUsername(res.username || u);
+    config.savePrefs({ useAuth: true });
+    ui.$.loginPass.value = '';
+    ui.closeOverlay(ui.$.login);
+    ui.toast(`注册并登录成功：${res.username || u}`, 'ok');
+  } catch (e) {
+    ui.toast(e.message, 'err');
+  } finally {
+    setAuthBusy(false);
+    render();
+  }
+}
+
+function setAuthBusy(busy) {
+  if (ui.$.btnLoginSubmit) ui.$.btnLoginSubmit.disabled = busy;
+  if (ui.$.btnRegister) ui.$.btnRegister.disabled = busy;
 }

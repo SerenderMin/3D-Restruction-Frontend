@@ -23,7 +23,9 @@ async function parseOrThrow(res, label) {
       const body = await res.json();
       detail = body?.detail || body?.error || body?.message || '';
     } catch { /* 无 JSON 体 */ }
-    throw new Error(`${label}：HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
+    const err = new Error(`${label}：HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
+    err.status = res.status; // 供上层判断 401 等
+    throw err;
   }
   return res.json();
 }
@@ -32,6 +34,26 @@ async function parseOrThrow(res, label) {
 export async function health() {
   const res = await fetch(url('/api/health'), { headers: authHeaders() });
   return parseOrThrow(res, '健康检查');
+}
+
+/** 登录，返回 { token, username }（表单编码，公开接口） */
+export async function login(username, password) {
+  const res = await fetch(url('/api/login'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username, password }),
+  });
+  return parseOrThrow(res, '登录');
+}
+
+/** 注册，返回 { user_id, username }（表单编码，公开接口） */
+export async function register(username, password) {
+  const res = await fetch(url('/api/register'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username, password }),
+  });
+  return parseOrThrow(res, '注册');
 }
 
 /** 上传多张图片，返回 { project_id, images } */

@@ -141,7 +141,7 @@ export function setLoader(label, pct) {
 
 export function initUI() {
   const ids = [
-    'clock-big', 'clock-date', 'clock-sm', 'done-n', 'total-n',
+    'clock-big', 'clock-date', 'clock-sm', 'user-name', 'done-n', 'total-n',
     'gallery', 'gallery-n', 'gallery-size', 'gallery-grid',
     'ws-index', 'ws-title', 'ws-card-title', 'ws-card-sub', 'ws-tc', 'ws-td',
     'progress-wrap', 'progress-pct', 'progress-fill', 'progress-stripe',
@@ -154,6 +154,8 @@ export function initUI() {
     'file-input', 'pc-input', 'loader', 'lbar', 'llbl', 'lpct',
     'pref-api', 'pref-poll', 'pref-timeout', 'pref-auth', 'pref-local',
     'btn-save-prefs', 'btn-reset-prefs',
+    'login', 'login-close', 'login-user', 'login-pass',
+    'btn-login', 'btn-login-submit', 'btn-register', 'auth-status',
   ];
   for (const id of ids) $[camel(id)] = document.getElementById(id);
   $.wsCard = document.querySelector('.ws-card');
@@ -170,7 +172,7 @@ function camel(id) {
 /** 覆盖层开关 */
 export function openOverlay(el) { el.hidden = false; requestAnimationFrame(() => el.classList.add('open')); }
 export function closeOverlay(el) { el.classList.remove('open'); }
-export function closeAllOverlays() { closeOverlay($.settings); closeOverlay($.help); }
+export function closeAllOverlays() { closeOverlay($.settings); closeOverlay($.help); closeOverlay($.login); }
 
 /* ----------------------------- 主渲染 ----------------------------- */
 
@@ -189,6 +191,13 @@ export function render(snap) {
   updateButtons(snap);
   $.sceneState.textContent = snap.hasModel ? '模型在线' : '3D 待机';
   $.live.classList.toggle('off', snap.backendOk === false);
+}
+
+/** 鉴权状态：HUD 身份名 / LOGIN·LOGOUT 按钮 / 登录面板状态行 */
+export function renderAuth({ authed, name }) {
+  if ($.userName) $.userName.textContent = authed ? name : 'RECON LAB';
+  if ($.btnLogin) $.btnLogin.textContent = authed ? 'LOGOUT' : 'LOGIN';
+  if ($.authStatus) $.authStatus.textContent = authed ? `已登录 · ${name}` : '未登录';
 }
 
 /* ----------------------------- 工序带 ----------------------------- */
@@ -269,8 +278,14 @@ function renderWorkspace(snap) {
     case 'TIMEOUT':
       title = '重建超时'; card = '稍后重试'; sub = '—'; idx = '04 / 05'; break;
     case 'PREVIEW':
-      title = '点云预览'; card = snap.pointCloudName || '点云';
-      sub = `${formatNum(snap.points ?? 0)} 点 · 本地导入`; idx = '05 / 05'; break;
+      if (snap.previewKind === 'model') {
+        title = '模型预览'; card = snap.pointCloudName || '模型';
+        sub = 'GLB · 本地导入'; idx = '05 / 05';
+      } else {
+        title = '点云预览'; card = snap.pointCloudName || '点云';
+        sub = `${formatNum(snap.points ?? 0)} 点 · 本地导入`; idx = '05 / 05';
+      }
+      break;
     default:
       title = '待上传'; card = '选择图片'; sub = '本地'; idx = '01 / 05';
   }

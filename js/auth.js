@@ -19,6 +19,21 @@ export function clearToken() {
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
+const USER_KEY = 'recon.user';
+
+export function getUsername() {
+  return sessionStorage.getItem(USER_KEY) || '';
+}
+
+export function setUsername(username) {
+  if (username) sessionStorage.setItem(USER_KEY, username);
+  else sessionStorage.removeItem(USER_KEY);
+}
+
+export function clearUsername() {
+  sessionStorage.removeItem(USER_KEY);
+}
+
 /** 返回需要附加的请求头（含鉴权） */
 export function authHeaders() {
   if (!prefs.useAuth) return {};

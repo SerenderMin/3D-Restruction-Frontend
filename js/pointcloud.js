@@ -1,18 +1,21 @@
 /**
- * pointcloud.js — 本地点云文件导入与解析（不依赖后端、不触碰 DOM）
- * 支持 PLY / PCD / XYZ / TXT / CSV，统一返回 { object, count }：
- *   object — THREE.Points（可直接交给 viewer.showPoints 展示）
- *   count  — 点数量
+ * pointcloud.js — 本地 3D 文件导入与解析（不依赖后端、不触碰 DOM）
+ * 支持 PLY / PCD / XYZ / TXT / CSV / GLB，统一返回 { object, kind, count }：
+ *   object — THREE.Points 或 THREE.Group（GLB 场景）
+ *   kind   — 'points'（交给 viewer.showPoints）| 'model'（交给 viewer.showModel）
+ *   count  — 点数量（仅 points 有意义，model 恒为 0）
  * PLY/PCD 复用 Three.js 自带 loader 的 parse()，输入与 load() 一致的 ArrayBuffer；
- * XYZ/TXT/CSV 为轻量文本解析器（x y z [i] [r g b]，# 开头为注释行）。
+ * XYZ/TXT/CSV 为轻量文本解析器（x y z [i] [r g b]，# 开头为注释行）；
+ * GLB 用 GLTFLoader.parseAsync 直接解析 ArrayBuffer（GLB 资源内嵌，无需外部路径）。
  */
 import * as THREE from 'three';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { PCDLoader } from 'three/addons/loaders/PCDLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const INK = 0x3a362f; // 与 CSS --ink 同色系，适配米白影棚背景
 
-export const EXT = ['.ply', '.pcd', '.xyz', '.txt', '.csv'];
+export const EXT = ['.ply', '.pcd', '.xyz', '.txt', '.csv', '.glb'];
 
 export function extOf(name) {
   const i = (name || '').lastIndexOf('.');
@@ -27,10 +30,12 @@ export function supports(name) {
 export async function parse(file) {
   const ext = extOf(file.name);
   let object;
+  let kind = 'points';
   if (ext === '.ply') object = await parsePly(file);
   else if (ext === '.pcd') object = await parsePcd(file);
+  else if (ext === '.glb') { object = await parseGlb(file); kind = 'model'; }
   else object = await parseXyz(file);
-  return { object, count: countPoints(object) };
+  return { object, kind, count: kind === 'points' ? countPoints(object) : 0 };
 }
 
 async function parsePly(file) {
@@ -46,6 +51,11 @@ async function parsePcd(file) {
     points.material.color.set(INK); // 无颜色时用墨色，避免白点融入背景
   }
   return points;
+}
+
+async function parseGlb(file) {
+  const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), '');
+  return gltf.scene;
 }
 
 async function parseXyz(file) {
