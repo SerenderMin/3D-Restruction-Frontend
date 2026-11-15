@@ -29,42 +29,98 @@
 
   <header class="brand">
     <h1>RECON LAB</h1>
-    <p class="brand-mid">STRUCTURE FROM MOTION</p>
-    <p class="brand-end">ANALYSIS OS</p>
+    <p class="brand-mid">运动恢复结构</p>
+    <p class="brand-end">影像分析系统</p>
   </header>
 
   <section class="clock">
-    <p class="clock-pre micro">RECON LAB / DAILY TERMINAL</p>
+    <p class="clock-pre micro">RECON LAB / 重建计时</p>
     <p class="clock-time" id="clock-big">00:00</p>
     <p class="clock-date" id="clock-date">—</p>
   </section>
 
-  <section class="today">
-    <div class="today-h">
-      <span class="micro">TODAY'S TASKS</span>
-      <span class="today-count micro"><b id="done-n">0</b>/<span id="total-n">3</span></span>
-    </div>
-    <ul class="task-list" id="task-list">
-      <li class="task" data-task="connect"><i class="task-check"></i><span class="task-text">连接后端服务</span></li>
-      <li class="task" data-task="pick"><i class="task-check"></i><span class="task-text">选择环拍图片</span></li>
-      <li class="task" data-task="model"><i class="task-check"></i><span class="task-text">生成并查看模型</span></li>
-    </ul>
-  </section>
+  <div class="col-picks">
+    <section class="capture-group" id="capture-group" hidden>
+      <div class="capg-h">
+        <span class="micro">已采集组</span>
+        <span class="micro" id="cap-group-pid">项目 —</span>
+      </div>
+      <div class="capg-body">
+        <img id="cap-group-cover" alt="已采集组封面">
+        <div class="capg-meta">
+          <p id="cap-group-n">0 张</p>
+          <p class="micro">已在服务器 · 无需重新上传</p>
+        </div>
+      </div>
+      <div class="capg-actions">
+        <button class="tc-btn" id="cap-group-use">使用这组照片</button>
+        <button class="tc-btn" id="cap-group-discard">放弃</button>
+      </div>
+    </section>
 
-  <section class="gallery" id="gallery" hidden>
-    <div class="gallery-h">
-      <span class="micro">IMAGE SEQUENCE</span>
-      <span class="gallery-count micro">
-        <b id="gallery-n">0</b> 张 · <span id="gallery-size">0 B</span>
-      </span>
-    </div>
-    <div class="gallery-grid" id="gallery-grid"></div>
-    <p class="gallery-note micro" id="gallery-note">至少 1 张，建议 10 张 Temple 环拍图 · 顺序影响重建</p>
-  </section>
+    <section class="gallery" id="gallery" hidden>
+      <div class="gallery-h">
+        <span class="micro">图片序列</span>
+        <span class="gallery-r">
+          <span class="gallery-count micro">
+            <b id="gallery-n">0</b> 张 · <span id="gallery-size">0 B</span>
+          </span>
+          <button class="tb" id="gallery-view" hidden>查看全部 ✦</button>
+        </span>
+      </div>
+      <div class="gallery-grid" id="gallery-grid"></div>
+      <p class="gallery-note micro" id="gallery-note">至少 1 张，建议 10 张 Temple 环拍图 · 顺序影响重建</p>
+    </section>
+  </div>
 
-  <section class="workspace">
+  <div class="col-right">
+    <section class="capture" id="capture-panel">
+      <div class="cap-h">
+        <span class="micro">采集</span>
+        <span class="micro cap-state" id="cap-state" data-kind="off">服务离线</span>
+      </div>
+
+      <ul class="cap-status">
+        <li>
+          <i class="dot" id="cap-dot-service"></i>
+          <span>采集服务</span><b id="cap-service">未启动</b>
+        </li>
+        <li>
+          <i class="dot" id="cap-dot-device"></i>
+          <span>香橙派</span><b id="cap-device">离线</b>
+        </li>
+        <li>
+          <i class="dot" id="cap-dot-camera"></i>
+          <span>相机</span><b id="cap-camera">未知</b>
+        </li>
+      </ul>
+
+      <div class="cap-actions">
+        <button class="tc-btn" id="cap-service-start">启动采集服务</button>
+        <button class="tc-btn" id="cap-start" disabled>开始拍照（30 张）</button>
+        <button class="tc-btn" id="cap-stop" hidden>停止</button>
+      </div>
+
+      <div class="cap-progress" id="cap-progress" hidden>
+        <div class="cap-progress-track"><i class="cap-progress-fill" id="cap-fill"></i></div>
+        <p class="micro" id="cap-meta">已拍 0/30</p>
+      </div>
+
+      <div class="cap-result" id="cap-result" hidden>
+        <img id="cap-cover" alt="最新一帧">
+        <div class="cap-result-meta">
+          <p id="cap-result-n">已采集 30 张</p>
+          <p class="micro" id="cap-result-id">项目 29</p>
+        </div>
+        <button class="tc-btn" id="cap-view">查看这组照片</button>
+      </div>
+
+      <p class="cap-error" id="cap-error" hidden></p>
+    </section>
+
+    <section class="workspace">
     <div class="ws-h">
-      <span class="micro">PERSONAL WORKSPACE</span>
+      <span class="micro">个人工作区</span>
       <span class="micro" id="ws-index">01 / 05</span>
     </div>
     <h2 class="ws-title" id="ws-title">正在连接</h2>
@@ -82,7 +138,7 @@
 
     <div class="progress-wrap" id="progress-wrap" hidden>
       <div class="progress-h">
-        <span class="micro">RECONSTRUCTION PROGRESS</span>
+        <span class="micro">重建进度</span>
         <span class="micro progress-pct" id="progress-pct">0%</span>
       </div>
       <div class="progress-track">
@@ -97,7 +153,7 @@
 
     <div class="doc-actions">
       <label class="field">
-        <span class="micro">PROJECT NAME</span>
+        <span class="micro">项目名称</span>
         <input type="text" id="project-name" placeholder="default" autocomplete="off" spellcheck="false">
       </label>
       <button class="access" id="btn-access" disabled>
@@ -114,7 +170,8 @@
       <li><span>点数</span><b id="spec-points">—</b></li>
       <li><span>用时</span><b id="spec-time">—</b></li>
     </ul>
-  </section>
+    </section>
+  </div>
 
   <ol class="steps" id="steps">
     <li class="step" data-step="1"><span class="step-num">01</span><span class="step-name">连接</span><i class="step-bar"></i></li>
@@ -131,7 +188,7 @@
   </div>
 
   <div class="hud">
-    <p class="hud-l"><span class="live"></span>SESSION<i>/</i><span id="scene-state">3D 开启</span></p>
+    <p class="hud-l"><span class="live"></span>会话<i>/</i><span id="scene-state">3D 开启</span></p>
     <p class="hud-c" id="keys">
       <span class="kg" data-k="enter"><kbd>ENTER</kbd><em>上传并重建</em></span>
       <span class="kg" data-k="o"><kbd>O</kbd><em>选图</em></span>
@@ -143,9 +200,9 @@
     <p class="hud-r">
       <span id="user-name">RECON LAB</span><i>/</i>
       <span id="clock-sm">00:00:00</span><i>/</i>
-      <button class="tb" id="btn-login">LOGIN</button><i>/</i>
-      <button class="tb" id="btn-help">HELP</button><i>/</i>
-      <button class="tb" id="btn-reinit">REINITIALIZE</button>
+      <button class="tb" id="btn-login">登录</button><i>/</i>
+      <button class="tb" id="btn-help">帮助</button><i>/</i>
+      <button class="tb" id="btn-reinit">重新初始化</button>
     </p>
   </div>
 
@@ -157,15 +214,15 @@
   <div class="index" id="help" hidden>
     <div class="index-in">
       <div class="index-top">
-        <p class="index-h">HELP<i>/</i><span>操作说明与接口参考</span></p>
-        <button class="tb" id="help-close">CLOSE ✕</button>
+        <p class="index-h">帮助<i>/</i><span>操作说明与接口参考</span></p>
+        <button class="tb" id="help-close">关闭 ✕</button>
       </div>
       <ul class="set-list">
-        <li class="set-row"><div class="set-t"><b>选择图片</b><i>KEY O / 点击「选择图片」</i><em>支持多选与拖拽，按选择顺序编号，顺序影响重建结果</em></div></li>
-        <li class="set-row"><div class="set-t"><b>上传并重建</b><i>KEY ENTER</i><em>依次执行 上传 → 触发重建 → 轮询任务 → 加载模型</em></div></li>
+        <li class="set-row"><div class="set-t"><b>选择图片</b><i>快捷键 O / 点击「选择图片」</i><em>支持多选与拖拽，按选择顺序编号，顺序影响重建结果</em></div></li>
+        <li class="set-row"><div class="set-t"><b>上传并重建</b><i>回车键</i><em>依次执行 上传 → 触发重建 → 轮询任务 → 加载模型</em></div></li>
         <li class="set-row"><div class="set-t"><b>查看模型</b><i>鼠标拖拽 / 滚轮</i><em>左键旋转、滚轮缩放、右键平移，自动取景</em></div></li>
-        <li class="set-row"><div class="set-t"><b>导入点云</b><i>KEY P / 点击「导入点云」</i><em>本地 PLY / PCD / XYZ / TXT / CSV 点云或 GLB 模型直接预览，不经过后端重建</em></div></li>
-        <li class="set-row"><div class="set-t"><b>重置</b><i>KEY R</i><em>停止轮询、清空图片、移除模型、释放资源</em></div></li>
+        <li class="set-row"><div class="set-t"><b>导入点云</b><i>快捷键 P / 点击「导入点云」</i><em>本地 PLY / PCD / XYZ / TXT / CSV 点云或 GLB 模型直接预览，不经过后端重建</em></div></li>
+        <li class="set-row"><div class="set-t"><b>重置</b><i>快捷键 R</i><em>停止轮询、清空图片、移除模型、释放资源</em></div></li>
         <li class="set-row"><div class="set-t"><b>GET /api/health</b><i>健康检查</i><em>页面加载时调用，确认后端存活</em></div></li>
         <li class="set-row"><div class="set-t"><b>POST /api/upload</b><i>FormData: files + project_name</i><em>字段名必须为 files，返回 project_id</em></div></li>
         <li class="set-row"><div class="set-t"><b>POST /api/reconstruct</b><i>FormData: project_id</i><em>触发重建，返回 task_id</em></div></li>
@@ -178,31 +235,31 @@
   <div class="index" id="settings" hidden>
     <div class="index-in">
       <div class="index-top">
-        <p class="index-h">SETTINGS<i>/</i><span>终端行为</span></p>
-        <button class="tb" id="settings-close">CLOSE ✕</button>
+        <p class="index-h">设置<i>/</i><span>终端行为</span></p>
+        <button class="tb" id="settings-close">关闭 ✕</button>
       </div>
       <ul class="set-list">
         <li class="set-row">
-          <div class="set-t"><b>后端地址</b><i>API BASE</i><em>形如 http://127.0.0.1:8000</em></div>
+          <div class="set-t"><b>后端地址</b><i>接口地址</i><em>形如 http://127.0.0.1:8000</em></div>
           <input class="set-input" type="text" id="pref-api" spellcheck="false" autocomplete="off">
         </li>
         <li class="set-row">
-          <div class="set-t"><b>轮询间隔</b><i>POLL INTERVAL · ms</i><em>任务状态查询频率，建议 2000</em></div>
+          <div class="set-t"><b>轮询间隔</b><i>轮询间隔 · 毫秒</i><em>任务状态查询频率，建议 2000</em></div>
           <input class="set-input" type="number" id="pref-poll" min="500" step="500">
         </li>
         <li class="set-row">
-          <div class="set-t"><b>重建超时</b><i>RECONSTRUCT TIMEOUT · ms</i><em>默认 600000（10 分钟）</em></div>
+          <div class="set-t"><b>重建超时</b><i>重建超时 · 毫秒</i><em>默认 600000（10 分钟）</em></div>
           <input class="set-input" type="number" id="pref-timeout" min="30000" step="30000">
         </li>
         <li class="set-row">
-          <div class="set-t"><b>鉴权</b><i>AUTHORIZATION</i><em>开启后请求带 Bearer token</em></div>
+          <div class="set-t"><b>鉴权</b><i>鉴权</i><em>开启后请求带 Bearer token</em></div>
           <div class="seg" id="pref-auth" role="group" aria-label="鉴权开关">
             <button data-v="0">关闭</button>
             <button data-v="1">开启</button>
           </div>
         </li>
         <li class="set-row">
-          <div class="set-t"><b>本地兜底模型</b><i>LOCAL FALLBACK GLB</i><em>后端 GLB 失败时加载的静态预览</em></div>
+          <div class="set-t"><b>本地兜底模型</b><i>本地兜底模型</i><em>后端 GLB 失败时加载的静态预览</em></div>
           <input class="set-input" type="text" id="pref-local" spellcheck="false" autocomplete="off">
         </li>
         <li class="set-row set-actions">
@@ -216,16 +273,16 @@
   <div class="index" id="login" hidden>
     <div class="index-in narrow">
       <div class="index-top">
-        <p class="index-h">ACCOUNT<i>/</i><span id="auth-status">未登录</span></p>
-        <button class="tb" id="login-close">CLOSE ✕</button>
+        <p class="index-h">账户<i>/</i><span id="auth-status">未登录</span></p>
+        <button class="tb" id="login-close">关闭 ✕</button>
       </div>
       <ul class="set-list">
         <li class="set-row">
-          <div class="set-t"><b>用户名</b><i>USERNAME</i><em>≥ 3 位</em></div>
+          <div class="set-t"><b>用户名</b><i>用户名</i><em>≥ 3 位</em></div>
           <input class="set-input" type="text" id="login-user" placeholder="username" autocomplete="username" spellcheck="false">
         </li>
         <li class="set-row">
-          <div class="set-t"><b>密码</b><i>PASSWORD</i><em>≥ 6 位</em></div>
+          <div class="set-t"><b>密码</b><i>密码</i><em>≥ 6 位</em></div>
           <input class="set-input" type="password" id="login-pass" placeholder="password" autocomplete="current-password">
         </li>
         <li class="set-row set-actions">
@@ -233,6 +290,25 @@
           <button class="tc-btn" id="btn-login-submit">登录</button>
         </li>
       </ul>
+    </div>
+  </div>
+
+  <div class="index" id="preview" hidden>
+    <div class="index-in preview-in">
+      <div class="index-top">
+        <p class="index-h">图片预览<i>/</i><span id="preview-title">图片预览</span></p>
+        <div class="preview-top-r">
+          <span class="micro" id="preview-count">0 / 0</span>
+          <button class="tb" id="preview-close">关闭 ✕</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <img id="preview-main" alt="预览">
+        <button class="preview-nav prev" id="preview-prev" aria-label="上一张">‹</button>
+        <button class="preview-nav next" id="preview-next" aria-label="下一张">›</button>
+      </div>
+      <div class="preview-strip" id="preview-strip"></div>
+      <p class="preview-hint micro" id="preview-hint">拖拽缩略图调整顺序 · 顺序影响重建 · ← → 切换 · ESC 关闭</p>
     </div>
   </div>
 

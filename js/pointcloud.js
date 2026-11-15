@@ -108,3 +108,4 @@ function countPoints(object) {
   });
   return n;
 }
+   

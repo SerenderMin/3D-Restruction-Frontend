@@ -35,6 +35,16 @@ export function removeAt(i) {
   URL.revokeObjectURL(thumbUrls.splice(i, 1)[0]);
 }
 
+/** 拖拽排序：把第 from 张移动到第 to 位，返回是否发生移动 */
+export function reorder(from, to) {
+  if (from < 0 || from >= files.length || to < 0 || to >= files.length || from === to) return false;
+  const f = files.splice(from, 1)[0];
+  const u = thumbUrls.splice(from, 1)[0];
+  files.splice(to, 0, f);
+  thumbUrls.splice(to, 0, u);
+  return true;
+}
+
 /** 清空并释放所有 object URL */
 export function clearFiles() {
   for (const u of thumbUrls) URL.revokeObjectURL(u);

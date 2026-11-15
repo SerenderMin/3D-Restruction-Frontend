@@ -118,10 +118,11 @@ function hideToast() {
 
 /* ----------------------------- 时钟 ----------------------------- */
 
-export function startClock() {
+export function startClock(getBigClock) {
   const tick = () => {
     const d = new Date();
-    setRoll($.clockBig, `${pad2(d.getHours())}:${pad2(d.getMinutes())}`);
+    // 大时钟 = 重建计时（由 getBigClock 提供 ms）；无来源时静置 00:00
+    setRoll($.clockBig, formatClock(getBigClock ? getBigClock() : 0));
     $.clockDate.textContent = formatDate(d);
     $.clockSm.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   };
@@ -141,7 +142,7 @@ export function setLoader(label, pct) {
 
 export function initUI() {
   const ids = [
-    'clock-big', 'clock-date', 'clock-sm', 'user-name', 'done-n', 'total-n',
+    'clock-big', 'clock-date', 'clock-sm', 'user-name',
     'gallery', 'gallery-n', 'gallery-size', 'gallery-grid',
     'ws-index', 'ws-title', 'ws-card-title', 'ws-card-sub', 'ws-tc', 'ws-td',
     'progress-wrap', 'progress-pct', 'progress-fill', 'progress-stripe',
@@ -156,11 +157,19 @@ export function initUI() {
     'btn-save-prefs', 'btn-reset-prefs',
     'login', 'login-close', 'login-user', 'login-pass',
     'btn-login', 'btn-login-submit', 'btn-register', 'auth-status',
+    'capture-panel', 'cap-state', 'cap-dot-service', 'cap-service',
+    'cap-dot-device', 'cap-device', 'cap-dot-camera', 'cap-camera',
+    'cap-service-start', 'cap-start', 'cap-stop', 'cap-progress', 'cap-fill',
+    'cap-meta', 'cap-result', 'cap-cover', 'cap-result-n', 'cap-result-id',
+    'cap-view', 'cap-error',
+    'capture-group', 'cap-group-cover', 'cap-group-n', 'cap-group-pid',
+    'cap-group-use', 'cap-group-discard', 'gallery-view',
+    'preview', 'preview-close', 'preview-title', 'preview-count',
+    'preview-main', 'preview-prev', 'preview-next', 'preview-strip', 'preview-hint',
   ];
   for (const id of ids) $[camel(id)] = document.getElementById(id);
   $.wsCard = document.querySelector('.ws-card');
   $.live = document.querySelector('.live');
-  $.taskList = document.getElementById('task-list');
 
   $.toastClose.addEventListener('click', hideToast);
 }
@@ -172,7 +181,7 @@ function camel(id) {
 /** 覆盖层开关 */
 export function openOverlay(el) { el.hidden = false; requestAnimationFrame(() => el.classList.add('open')); }
 export function closeOverlay(el) { el.classList.remove('open'); }
-export function closeAllOverlays() { closeOverlay($.settings); closeOverlay($.help); closeOverlay($.login); }
+export function closeAllOverlays() { closeOverlay($.settings); closeOverlay($.help); closeOverlay($.login); closeOverlay($.preview); }
 
 /* ----------------------------- 主渲染 ----------------------------- */
 
@@ -187,16 +196,15 @@ export function render(snap) {
   renderWorkspace(snap);
   renderProgress(snap);
   renderSpec(snap);
-  renderChecklist(snap);
   updateButtons(snap);
   $.sceneState.textContent = snap.hasModel ? '模型在线' : '3D 待机';
   $.live.classList.toggle('off', snap.backendOk === false);
 }
 
-/** 鉴权状态：HUD 身份名 / LOGIN·LOGOUT 按钮 / 登录面板状态行 */
+/** 鉴权状态：HUD 身份名 / 登录·退出 按钮 / 登录面板状态行 */
 export function renderAuth({ authed, name }) {
   if ($.userName) $.userName.textContent = authed ? name : 'RECON LAB';
-  if ($.btnLogin) $.btnLogin.textContent = authed ? 'LOGOUT' : 'LOGIN';
+  if ($.btnLogin) $.btnLogin.textContent = authed ? '退出登录' : '登录';
   if ($.authStatus) $.authStatus.textContent = authed ? `已登录 · ${name}` : '未登录';
 }
 
@@ -259,8 +267,14 @@ function renderWorkspace(snap) {
       title = '正在连接'; card = '健康检查'; sub = 'GET /api/health'; idx = '01 / 05'; break;
     case 'READY':
       title = '就绪';
-      card = snap.selectedCount > 0 ? `已选 ${snap.selectedCount} 张` : '请选择图片';
-      sub = '上传并重建'; idx = '02 / 05'; break;
+      if (snap.captureSelected) {
+        card = `已采集 ${snap.captureTotal ?? 0} 张`;
+        sub = '已采集组 · 直接重建';
+      } else {
+        card = snap.selectedCount > 0 ? `已选 ${snap.selectedCount} 张` : '请选择图片';
+        sub = '上传并重建';
+      }
+      idx = '02 / 05'; break;
     case 'UPLOADING':
       title = '上传中'; card = '上传'; sub = 'POST /api/upload'; idx = '03 / 05'; break;
     case 'TRIGGERING':
@@ -354,24 +368,6 @@ function renderSpec(snap) {
   $.specTime.textContent = snap.elapsedMs > 0 ? formatClock(snap.elapsedMs) : '—';
 }
 
-/* ----------------------------- 今日事项 ----------------------------- */
-
-function renderChecklist(snap) {
-  const done = {
-    connect: snap.backendOk === true,
-    pick: snap.selectedCount >= 1,
-    model: snap.phase === 'DISPLAYED',
-  };
-  let n = 0;
-  $.taskList.querySelectorAll('.task').forEach((li) => {
-    const on = done[li.dataset.task];
-    li.classList.toggle('done', on);
-    if (on) n++;
-  });
-  $.doneN.textContent = String(n);
-  $.totalN.textContent = '3';
-}
-
 /* ----------------------------- 按钮 ----------------------------- */
 
 function updateButtons(snap) {
@@ -386,8 +382,8 @@ function updateButtons(snap) {
   const label = $.accessLabel;
   acc.classList.remove('done');
   if (p === 'READY') {
-    acc.disabled = snap.selectedCount < 1;
-    swapText(label, '上传并重建');
+    acc.disabled = snap.selectedCount < 1 && !snap.captureSelected;
+    swapText(label, snap.captureSelected ? '开始重建' : '上传并重建');
   } else if (p === 'DISPLAYED') {
     acc.disabled = true; acc.classList.add('done');
     swapText(label, '已展示 ✓');
@@ -405,6 +401,7 @@ function updateButtons(snap) {
 /* ----------------------------- 缩略图 ----------------------------- */
 
 export function renderGallery(list, totalBytesStr) {
+  if ($.galleryView) $.galleryView.hidden = !list.length;
   if (!list.length) { $.gallery.hidden = true; return; }
   $.gallery.hidden = false;
   $.galleryGrid.innerHTML = '';
@@ -430,6 +427,124 @@ export function renderGallery(list, totalBytesStr) {
   $.galleryGrid.appendChild(frag);
   $.galleryN.textContent = String(list.length);
   $.gallerySize.textContent = totalBytesStr;
+}
+
+/* ----------------------------- 采集面板 ----------------------------- */
+
+function setDot(el, kind) {
+  if (!el) return;
+  el.className = 'dot' + (kind ? ` ${kind}` : '');
+}
+
+export function renderCapture(s, backendOk) {
+  if (!s || !$.capState) return;
+
+  // 顶部状态
+  $.capState.textContent = s.serviceRunning ? '运行中' : '服务离线';
+  $.capState.dataset.kind = s.serviceRunning ? 'ok' : 'err';
+
+  // 三行状态：采集服务 / 香橙派 / 相机
+  setDot($.capDotService, s.serviceRunning ? 'ok' : 'off');
+  $.capService.textContent = s.serviceRunning ? '运行中' : '未启动';
+  setDot($.capDotDevice, s.deviceOnline ? 'ok' : 'err');
+  $.capDevice.textContent = s.deviceOnline ? `在线 ${s.service.device.ip || ''}`.trim() : '离线';
+  const cameraReady = s.serviceRunning && s.deviceOnline;
+  setDot($.capDotCamera, cameraReady ? 'ok' : 'off');
+  $.capCamera.textContent = cameraReady ? '就绪' : '未知';
+
+  const job = s.job;
+  const capturing = job && (job.state === 'capturing' || job.state === 'finalizing');
+  const busyService = s.checking || s.starting;
+
+  // 按钮
+  const backendDown = backendOk === false;
+  $.capServiceStart.disabled = busyService || s.serviceRunning || backendDown;
+  $.capServiceStart.textContent = backendDown ? '后端离线'
+    : s.starting ? '启动中…' : (s.serviceRunning ? '服务已启动' : '启动采集服务');
+  $.capStart.disabled = !s.serviceRunning || !!capturing || busyService || backendDown;
+  $.capStart.textContent = `开始拍照（${s.poses ?? 30} 张）`;
+  $.capStop.hidden = !capturing;
+
+  // 拍照进度
+  if (capturing) {
+    $.capProgress.hidden = false;
+    const total = job.total || 1;
+    const pct = Math.min(100, Math.round((job.frames || 0) / total * 100));
+    $.capFill.style.width = pct + '%';
+    $.capMeta.textContent = `已拍 ${job.frames}/${job.total} · ${(job.elapsed ?? 0).toFixed(1)}s · 项目 ${job.project_id ?? '—'}`;
+  } else {
+    $.capProgress.hidden = true;
+  }
+
+  // 采集结果 + 「查看这组照片」
+  const ls = s.lastSuccess;
+  if (ls) {
+    $.capResult.hidden = false;
+    if ($.capCover.src !== ls.coverUrl) $.capCover.src = ls.coverUrl;
+    $.capResultN.textContent = `已采集 ${ls.total} 张`;
+    $.capResultId.textContent = `项目 ${ls.project_id}`;
+    $.capView.hidden = false;
+  } else {
+    $.capResult.hidden = true;
+    $.capView.hidden = true;
+  }
+
+  // 错误提示（留在卡片内，可照着做）
+  if (s.error) {
+    $.capError.hidden = false;
+    $.capError.textContent = s.error;
+  } else {
+    $.capError.hidden = true;
+  }
+}
+
+/* ----------------------------- 已采集组卡片 ----------------------------- */
+
+export function renderCaptureGroup(group, busy = false) {
+  if (!group) { $.captureGroup.hidden = true; return; }
+  $.captureGroup.hidden = false;
+  $.captureGroup.classList.toggle('selected', !!group.selected);
+  $.captureGroup.classList.toggle('busy', !!busy);
+  if ($.capGroupCover.src !== group.coverUrl) $.capGroupCover.src = group.coverUrl;
+  $.capGroupN.textContent = `${group.total} 张`;
+  $.capGroupPid.textContent = `项目 ${group.project_id}`;
+  $.capGroupUse.textContent = group.selected ? '已选用 ✓' : '使用这组照片';
+  $.capGroupUse.disabled = !!group.selected || !!busy;
+  $.capGroupDiscard.disabled = !!busy;
+}
+
+/* ----------------------------- 完整图片预览页 ----------------------------- */
+
+export function renderPreview({ items, index, sortable, title }) {
+  if (!items || !items.length) return;
+  const i = Math.max(0, Math.min(index, items.length - 1));
+  $.previewCount.textContent = `${i + 1} / ${items.length}`;
+  $.previewTitle.textContent = title || '图片预览';
+  const cur = items[i];
+  $.previewMain.src = cur.url;
+  $.previewMain.alt = cur.label || `图片 ${i + 1}`;
+
+  $.previewStrip.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  items.forEach((it, k) => {
+    const t = document.createElement('div');
+    t.className = 'pv-thumb' + (k === i ? ' on' : '');
+    t.dataset.index = String(k);
+    t.draggable = !!sortable;
+    t.title = sortable ? '拖拽调整顺序' : (it.label || '');
+    const img = document.createElement('img');
+    img.src = it.url;
+    img.alt = it.label || `图片 ${k + 1}`;
+    img.draggable = false;
+    const n = document.createElement('span');
+    n.textContent = String(k + 1).padStart(2, '0');
+    t.append(img, n);
+    frag.appendChild(t);
+  });
+  $.previewStrip.appendChild(frag);
+  $.previewHint.hidden = !sortable;
+  $.previewPrev.disabled = items.length <= 1;
+  $.previewNext.disabled = items.length <= 1;
 }
 
 /** 供 main.js 使用：把文件选择框 / 重置按钮之外的元素交给外部绑定 */

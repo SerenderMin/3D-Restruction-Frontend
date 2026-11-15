@@ -88,3 +88,48 @@ export async function getTask(taskId) {
 export function modelUrl(projectId) {
   return url(`/api/model/${projectId}`);
 }
+
+/* ----------------------------- 采集 ----------------------------- */
+
+/** 采集服务状态 → { running, port, device: { id, ip, online } } */
+export async function getCaptureServiceStatus() {
+  const res = await fetch(url('/api/capture/service/status'), { headers: authHeaders() });
+  return parseOrThrow(res, '采集服务状态');
+}
+
+/** 启动采集服务（后端幂等，重复调用不会重复起 9000 服务） */
+export async function startCaptureService() {
+  const res = await fetch(url('/api/capture/service/start'), { method: 'POST', headers: authHeaders() });
+  return parseOrThrow(res, '启动采集服务');
+}
+
+/** 开始拍照，请求 { poses, interval, width, height, quality } → { job_id, project_id, total } */
+export async function startCapture(params) {
+  const res = await fetch(url('/api/capture/start'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(params),
+  });
+  return parseOrThrow(res, '开始拍照');
+}
+
+/** 查询采集状态 → { state, frames, total, project_id, error, elapsed } */
+export async function getCaptureStatus(jobId) {
+  const res = await fetch(url(`/api/capture/status?job_id=${encodeURIComponent(jobId)}`), { headers: authHeaders() });
+  return parseOrThrow(res, '采集状态');
+}
+
+/** 停止采集（可选） */
+export async function stopCapture(jobId) {
+  const res = await fetch(url('/api/capture/stop'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ job_id: jobId }),
+  });
+  return parseOrThrow(res, '停止采集');
+}
+
+/** 最新一帧缩略图地址（t 用时间戳防缓存；与 modelUrl 一样不附加鉴权头） */
+export function captureLatestUrl(jobId) {
+  return url(`/api/capture/latest?job_id=${encodeURIComponent(jobId)}&t=${Date.now()}`);
+}

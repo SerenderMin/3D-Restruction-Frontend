@@ -12,6 +12,13 @@ const DEFAULTS = {
   reconstructTimeout: 600000,  // 重建超时 ms（10 分钟）
   useAuth: false,              // 是否附加 Authorization 头
   localFallbackGlb: 'assets/models/mesh.glb', // 本地静态预览 GLB
+  capture: {                  // 采集默认参数（「开始拍照」时作为请求体）
+    poses: 30,                // 帧数
+    interval: 1.0,            // 帧间隔（秒）
+    width: 1280,              // 分辨率宽
+    height: 720,              // 分辨率高
+    quality: 90,              // JPEG 质量
+  },
 };
 
 function loadPrefs() {

@@ -11,16 +11,25 @@ import * as poll from './poll.js';
 import * as ui from './ui.js';
 import * as viewer from './viewer.js';
 import * as pointcloud from './pointcloud.js';
+import * as capture from './capture.js';
 
 let backendOk = false;
+let frozenClockMs = null; // 完成后冻结的重建用时（毫秒）
+let capturedGroup = null;  // 已采集组：{ project_id, total, coverUrl, selected }
+const preview = { items: [], index: 0, sortable: false, title: '' };
+let dragFrom = null;       // 预览页拖拽排序：拖拽起点索引
 
 init();
 
 async function init() {
   ui.initUI();
+  ui.startClock(getClockMs); // 大时钟 = 重建计时；clock-date / clock-sm 仍为本地时间
   const canvas = document.getElementById('gl');
   viewer.initViewer(canvas);
   bindEvents();
+  capture.onCaptureState(() => ui.renderCapture(capture.snapshot(), backendOk));
+  capture.onCaptureComplete(onCaptured);
+  ui.renderCapture(capture.snapshot(), backendOk); // 初始渲染采集面板
   await bootstrap();
 }
 
@@ -44,13 +53,31 @@ function snapshot() {
     pointCloudName: state.pointCloudName,
     previewKind: state.previewKind,
     hasModel: viewer.hasModel(),
+    captureSelected: !!(capturedGroup && capturedGroup.selected),
+    captureTotal: capturedGroup ? capturedGroup.total : null,
   };
 }
 
 function render() {
   ui.render(snapshot());
   ui.renderGallery(upload.snapshot(), upload.formatBytes(upload.totalBytes()));
+  ui.renderCaptureGroup(capturedGroup, isBusyPhase());
   ui.renderAuth({ authed: !!auth.getToken(), name: auth.getUsername() });
+}
+
+function isBusyPhase() {
+  return ['HEALTH_CHECKING', 'UPLOADING', 'TRIGGERING', 'POLLING', 'MODEL_LOADING'].includes(state.phase);
+}
+
+/** 大时钟的「重建计时」：空闲为 0，重建中实时递增，完成后冻结 */
+function getClockMs() {
+  if (!state.t0) return 0;
+  if (frozenClockMs != null) return frozenClockMs;
+  const ms = Date.now() - state.t0;
+  if (state.phase === PHASE.DISPLAYED || state.phase === PHASE.FAILED || state.phase === PHASE.TIMEOUT) {
+    frozenClockMs = ms;
+  }
+  return ms;
 }
 
 /* ----------------------------- 引导 ----------------------------- */
@@ -75,6 +102,7 @@ async function bootstrap() {
   }
   render();
   document.body.classList.add('ready');
+  capture.refreshService(); // 拉采集服务状态（非阻塞；失败时面板显示离线）
 }
 
 /* ----------------------------- 主流程 ----------------------------- */
@@ -86,17 +114,39 @@ async function run() {
     return reset();                      // 否则重新开始
   }
   if (p === PHASE.DISPLAYED) return;
+
+  // 已采集组来源：照片已在服务器上，直接触发重建（唯一触发点仍是「开始重建」）
+  if (capturedGroup && capturedGroup.selected) {
+    return startReconstruct(capturedGroup.project_id, capturedGroup.total);
+  }
+
   if (upload.count() < 1) { ui.toast('请先选择图片', 'warn'); return; }
 
+  frozenClockMs = null; // 新一轮重建：清空冻结用时
   setState(PHASE.UPLOADING);
   render();
   try {
     const fd = upload.buildFormData(ui.$.projectName.value);
     const { project_id, images } = await api.uploadFiles(fd);
+    return startReconstruct(project_id, images);
+  } catch (e) {
+    if (e.status === 401) {
+      setState(PHASE.READY);
+      render();
+      ui.toast('请先登录', 'warn');
+      ui.openOverlay(ui.$.login);
+      return;
+    }
+    fail(e.message);
+  }
+}
 
-    setState(PHASE.TRIGGERING, { project_id, images });
-    render();
-
+/** 触发重建并进入轮询（本地上传与已采集组共用） */
+async function startReconstruct(project_id, images) {
+  frozenClockMs = null;
+  setState(PHASE.TRIGGERING, { project_id, images });
+  render();
+  try {
     const { task_id } = await api.reconstruct(project_id);
     setState(PHASE.POLLING, {
       task_id, t0: Date.now(),
@@ -106,13 +156,6 @@ async function run() {
     render();
     poll.startPolling({ onTick, onDone, onFail });
   } catch (e) {
-    if (e.status === 401) {
-      setState(PHASE.READY);
-      render();
-      ui.toast('请先登录', 'warn');
-      ui.openOverlay(ui.$.login);
-      return;
-    }
     fail(e.message);
   }
 }
@@ -183,7 +226,9 @@ function reset() {
   viewer.clearModel();
   upload.clearFiles();
   if (ui.$.projectName) ui.$.projectName.value = '';
+  capturedGroup = null; // 清掉已采集组引用（服务器目录不动）
   resetState(); // phase → READY
+  frozenClockMs = null;
   if (!backendOk) return bootstrap();
   render();
   ui.toast('已重置', 'ok');
@@ -226,7 +271,12 @@ function onFiles(fileList) {
   if (!canPick()) { ui.toast('当前不可选图', 'warn'); return; }
   const added = upload.addFiles(fileList);
   ui.$.fileInput.value = '';
-  if (!added) ui.toast('请选择图片文件', 'warn');
+  if (!added) { ui.toast('请选择图片文件', 'warn'); return; }
+  // 本地选图后，本地来源生效，取消已采集组的选用（卡片保留，仍可切回）
+  if (capturedGroup && capturedGroup.selected) {
+    capturedGroup.selected = false;
+    setState(PHASE.READY, { project_id: null, images: 0 });
+  }
   render();
 }
 
@@ -274,12 +324,16 @@ function bindEvents() {
   $.btnAccess.addEventListener('click', run);
   $.btnReset.addEventListener('click', reset);
 
-  // 缩略图移除（事件委托）
+  // 缩略图：点 ✕ 移除；点图本身打开完整预览
   $.galleryGrid.addEventListener('click', (e) => {
     const x = e.target.closest('.thumb-x');
-    if (!x) return;
-    upload.removeAt(Number(x.dataset.index));
-    render();
+    if (x) {
+      upload.removeAt(Number(x.dataset.index));
+      render();
+      return;
+    }
+    const t = e.target.closest('.thumb');
+    if (t) openPreview(localPreviewItems(), Number(t.dataset.index), true, '本地环拍图');
   });
 
   // 覆盖层
@@ -316,6 +370,26 @@ function bindEvents() {
     if (e.dataTransfer && e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
   });
 
+  // 采集面板
+  $.capServiceStart.addEventListener('click', () => capture.startService());
+  $.capStart.addEventListener('click', () => capture.startCapture());
+  $.capStop.addEventListener('click', () => capture.stopCapture());
+  $.capView.addEventListener('click', onViewCaptureGroup);
+
+  // 已采集组卡片
+  $.capGroupUse.addEventListener('click', onUseCaptureGroup);
+  $.capGroupDiscard.addEventListener('click', onDiscardCaptureGroup);
+  $.capGroupCover.addEventListener('click', () => {
+    if (capturedGroup) openPreview([{ url: capturedGroup.coverUrl, label: '已采集组封面' }], 0, false, '已采集组');
+  });
+
+  // 完整图片预览页
+  $.galleryView.addEventListener('click', () => openPreview(localPreviewItems(), 0, true, '本地环拍图'));
+  $.previewClose.addEventListener('click', closePreview);
+  $.previewPrev.addEventListener('click', () => previewGo(-1));
+  $.previewNext.addEventListener('click', () => previewGo(1));
+  bindPreviewDrag();
+
   // 键盘快捷键
   document.addEventListener('keydown', onKeydown);
 }
@@ -324,6 +398,15 @@ function onKeydown(e) {
   const tag = (e.target && e.target.tagName) || '';
   if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
   const k = e.key.toLowerCase();
+
+  // 预览页打开时：← → 切换，ESC 关闭；吞掉其它快捷键，避免误触发重建/重置
+  if (ui.$.preview.classList.contains('open')) {
+    if (k === 'arrowleft') { e.preventDefault(); previewGo(-1); }
+    else if (k === 'arrowright') { e.preventDefault(); previewGo(1); }
+    else if (k === 'escape') { closePreview(); }
+    return;
+  }
+
   const kg = document.querySelector(`.kg[data-k="${k}"]`);
   if (kg) {
     kg.classList.add('hit');
@@ -336,6 +419,129 @@ function onKeydown(e) {
   else if (k === 'r') { reset(); }
   else if (k === 'h') { ui.openOverlay(ui.$.help); }
   else if (k === 'escape') { ui.closeAllOverlays(); }
+}
+
+/* ----------------------------- 已采集组 ----------------------------- */
+
+function onCaptured({ project_id, total, coverUrl }) {
+  capturedGroup = { project_id, total, coverUrl, selected: false };
+  render();
+  ui.toast(`已采集 ${total} 张，可在左侧选择使用或放弃`, 'ok');
+}
+
+function onViewCaptureGroup() {
+  const ls = capture.snapshot().lastSuccess;
+  if (!ls) return;
+  if (!capturedGroup || capturedGroup.project_id !== ls.project_id) {
+    capturedGroup = { project_id: ls.project_id, total: ls.total, coverUrl: ls.coverUrl, selected: false };
+  }
+  render();
+  if (ui.$.captureGroup) ui.$.captureGroup.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function onUseCaptureGroup() {
+  if (!capturedGroup || capturedGroup.selected) return;
+  if (!['READY', 'FAILED', 'TIMEOUT'].includes(state.phase)) {
+    ui.toast('当前状态不可选图，请稍后再试', 'warn');
+    return;
+  }
+  capturedGroup.selected = true;
+  setState(PHASE.READY, { project_id: capturedGroup.project_id, images: capturedGroup.total });
+  render();
+  ui.toast(`已选用采集组 project ${capturedGroup.project_id}，点击「开始重建」`, 'ok');
+}
+
+function onDiscardCaptureGroup() {
+  if (!capturedGroup) return;
+  if (isBusyPhase()) { ui.toast('重建进行中，无法放弃', 'warn'); return; }
+  const wasSelected = capturedGroup.selected;
+  capturedGroup = null;
+  if (wasSelected) setState(PHASE.READY, { project_id: null, images: 0 });
+  render();
+  ui.toast('已放弃该采集组（服务器上的照片未删除）', 'ok');
+}
+
+/* ----------------------------- 完整图片预览页 ----------------------------- */
+
+function localPreviewItems() {
+  return upload.snapshot().map((it) => ({ url: it.url, label: `图片 ${it.index + 1}` }));
+}
+
+function openPreview(items, index, sortable, title) {
+  if (!items || !items.length) return;
+  preview.items = items.slice();
+  preview.index = Math.max(0, Math.min(index || 0, items.length - 1));
+  preview.sortable = !!sortable;
+  preview.title = title || '图片预览';
+  ui.openOverlay(ui.$.preview);
+  renderPreview();
+}
+
+function closePreview() {
+  ui.closeOverlay(ui.$.preview);
+}
+
+function renderPreview() {
+  ui.renderPreview({ items: preview.items, index: preview.index, sortable: preview.sortable, title: preview.title });
+}
+
+function previewGo(delta) {
+  const n = preview.items.length;
+  if (!n) return;
+  preview.index = (preview.index + delta + n) % n;
+  renderPreview();
+}
+
+function bindPreviewDrag() {
+  const strip = ui.$.previewStrip;
+
+  strip.addEventListener('dragstart', (e) => {
+    const t = e.target.closest('.pv-thumb');
+    if (!t || !preview.sortable) return;
+    dragFrom = Number(t.dataset.index);
+    t.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch { /* ignore */ }
+    }
+  });
+
+  strip.addEventListener('dragover', (e) => {
+    if (!preview.sortable || dragFrom == null) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const t = e.target.closest('.pv-thumb');
+    strip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('drop'));
+    if (t) t.classList.add('drop');
+  });
+
+  strip.addEventListener('drop', (e) => {
+    if (!preview.sortable || dragFrom == null) return;
+    e.preventDefault();
+    const t = e.target.closest('.pv-thumb');
+    const to = t ? Number(t.dataset.index) : dragFrom;
+    cleanupDrag();
+    if (to === dragFrom) return;
+    const currentMoved = preview.index === dragFrom;
+    upload.reorder(dragFrom, to);
+    preview.items = localPreviewItems();
+    if (currentMoved) {
+      preview.index = to;
+    } else if (dragFrom < to) {
+      if (preview.index > dragFrom && preview.index <= to) preview.index--;
+    } else {
+      if (preview.index >= to && preview.index < dragFrom) preview.index++;
+    }
+    render();        // 刷新左侧画廊顺序
+    renderPreview();
+  });
+
+  strip.addEventListener('dragend', cleanupDrag);
+}
+
+function cleanupDrag() {
+  dragFrom = null;
+  ui.$.previewStrip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('dragging', 'drop'));
 }
 
 /* ----------------------------- 设置面板 ----------------------------- */
