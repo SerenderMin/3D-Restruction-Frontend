@@ -510,28 +510,23 @@ function bindPreviewDrag() {
     if (!preview.sortable || dragFrom == null) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const t = e.target.closest('.pv-thumb');
-    strip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('drop'));
-    if (t) t.classList.add('drop');
+    const hit = hitThumb(e);
+    strip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+    if (hit) hit.el.classList.add(hit.before ? 'drop-before' : 'drop-after');
   });
 
   strip.addEventListener('drop', (e) => {
     if (!preview.sortable || dragFrom == null) return;
     e.preventDefault();
-    const t = e.target.closest('.pv-thumb');
-    const to = t ? Number(t.dataset.index) : dragFrom;
+    const from = dragFrom;
+    const hit = hitThumb(e);
     cleanupDrag();
-    if (to === dragFrom) return;
-    const currentMoved = preview.index === dragFrom;
-    upload.reorder(dragFrom, to);
+    if (!hit) return;
+    const to = dropIndex(from, hit);
+    if (to === from) return;
+    upload.reorder(from, to);
     preview.items = localPreviewItems();
-    if (currentMoved) {
-      preview.index = to;
-    } else if (dragFrom < to) {
-      if (preview.index > dragFrom && preview.index <= to) preview.index--;
-    } else {
-      if (preview.index >= to && preview.index < dragFrom) preview.index++;
-    }
+    preview.index = remapIndex(preview.index, from, to);
     render();        // 刷新左侧画廊顺序
     renderPreview();
   });
@@ -539,9 +534,32 @@ function bindPreviewDrag() {
   strip.addEventListener('dragend', cleanupDrag);
 }
 
+/** 命中拖拽经过的缩略图：返回元素、索引、落在左半/右半（before=true 表示插入其前） */
+function hitThumb(e) {
+  const el = e.target.closest ? e.target.closest('.pv-thumb') : null;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { el, index: Number(el.dataset.index), before: (e.clientX - r.left) < r.width / 2 };
+}
+
+/** 把「插入目标缩略图之前/之后」折算成重排后的最终落位（0..n-1） */
+function dropIndex(from, hit) {
+  let target = hit.before ? hit.index : hit.index + 1;
+  if (from < target) target--;
+  return target;
+}
+
+/** 重排后把旧索引映射到新索引 */
+function remapIndex(idx, from, to) {
+  if (idx === from) return to;
+  if (from < to) { if (idx > from && idx <= to) return idx - 1; }
+  else if (from > to) { if (idx >= to && idx < from) return idx + 1; }
+  return idx;
+}
+
 function cleanupDrag() {
   dragFrom = null;
-  ui.$.previewStrip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('dragging', 'drop'));
+  ui.$.previewStrip.querySelectorAll('.pv-thumb').forEach((x) => x.classList.remove('dragging', 'drop-before', 'drop-after'));
 }
 
 /* ----------------------------- 设置面板 ----------------------------- */

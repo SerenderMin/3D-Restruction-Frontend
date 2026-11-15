@@ -28,6 +28,18 @@ function formatNum(n) {
   return Number(n).toLocaleString('en-US');
 }
 
+/* 采集封面占位图（assets 中的占位 gif；无封面或加载失败时兜底，灰度化统一风格） */
+const COVER_PLACEHOLDER = 'assets/images/icons-image.gif';
+
+function setCover(img, url) {
+  const ph = !url;
+  const target = url || COVER_PLACEHOLDER;
+  if (img.dataset.src === target && img.classList.contains('ph') === ph) return;
+  img.dataset.src = target;
+  img.src = target;
+  img.classList.toggle('ph', ph);
+}
+
 const WEEKS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 function formatDate(d) {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${WEEKS[d.getDay()]}`;
@@ -172,6 +184,12 @@ export function initUI() {
   $.live = document.querySelector('.live');
 
   $.toastClose.addEventListener('click', hideToast);
+
+  // 封面图加载失败 → 兜底占位图（避免破碎图片图标）
+  [$.capCover, $.capGroupCover].forEach((img) => {
+    if (!img) return;
+    img.addEventListener('error', () => { if (img.dataset.src !== COVER_PLACEHOLDER) setCover(img, null); });
+  });
 }
 
 function camel(id) {
@@ -476,18 +494,13 @@ export function renderCapture(s, backendOk) {
     $.capProgress.hidden = true;
   }
 
-  // 采集结果 + 「查看这组照片」
+  // 采集结果 + 「查看这组照片」（封面始终可见，无图时显示占位 gif）
   const ls = s.lastSuccess;
-  if (ls) {
-    $.capResult.hidden = false;
-    if ($.capCover.src !== ls.coverUrl) $.capCover.src = ls.coverUrl;
-    $.capResultN.textContent = `已采集 ${ls.total} 张`;
-    $.capResultId.textContent = `项目 ${ls.project_id}`;
-    $.capView.hidden = false;
-  } else {
-    $.capResult.hidden = true;
-    $.capView.hidden = true;
-  }
+  $.capResult.hidden = false;
+  setCover($.capCover, ls ? ls.coverUrl : null);
+  $.capResultN.textContent = ls ? `已采集 ${ls.total} 张` : '尚未采集';
+  $.capResultId.textContent = ls ? `项目 ${ls.project_id}` : '项目 —';
+  $.capView.hidden = !ls;
 
   // 错误提示（留在卡片内，可照着做）
   if (s.error) {
@@ -505,7 +518,7 @@ export function renderCaptureGroup(group, busy = false) {
   $.captureGroup.hidden = false;
   $.captureGroup.classList.toggle('selected', !!group.selected);
   $.captureGroup.classList.toggle('busy', !!busy);
-  if ($.capGroupCover.src !== group.coverUrl) $.capGroupCover.src = group.coverUrl;
+  setCover($.capGroupCover, group.coverUrl);
   $.capGroupN.textContent = `${group.total} 张`;
   $.capGroupPid.textContent = `项目 ${group.project_id}`;
   $.capGroupUse.textContent = group.selected ? '已选用 ✓' : '使用这组照片';
