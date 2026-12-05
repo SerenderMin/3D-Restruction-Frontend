@@ -1,0 +1,10 @@
+# 打包压缩包 / 构建产物
+*.zip
+
+# 编辑器与 IDE
+.vscode/
+.idea/
+
+# 依赖 / 日志
+node_modules/
+*.log
