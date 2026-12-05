@@ -1,5 +1,6 @@
 # 打包压缩包 / 构建产物
 *.zip
+dist/
 
 # 编辑器与 IDE
 .vscode/

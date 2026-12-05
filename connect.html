@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连接控制台 — RECON LAB</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="page">
+
+<nav class="app-nav app-nav--bar" aria-label="页面导航">
+  <span class="app-nav-brand">RECON LAB</span>
+  <a href="index.html">工作台</a>
+  <a href="connect.html" class="active">连接控制台</a>
+  <a href="about.html">帮助与关于</a>
+</nav>
+
+<main class="page-main">
+  <h1 class="page-title">连接控制台</h1>
+  <p class="page-sub">动态对接后端（8000）与采集服务（9000）：发现 · 测试 · 启动 · 拍照。</p>
+
+  <section class="card">
+    <div class="card-h"><h3>后端连接</h3><span class="micro">GET /api/health</span></div>
+    <div class="row">
+      <label for="api-base">后端地址</label>
+      <input class="field-input" id="api-base" type="text" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="row">
+      <button class="btn btn-accent" id="btn-save">保存</button>
+      <button class="btn btn-ghost" id="btn-test">测试连接</button>
+      <button class="btn btn-ghost" id="btn-scan">自动发现</button>
+      <span class="chip" id="health-chip"><i class="dot"></i><span class="chip-t">未检测</span></span>
+    </div>
+    <pre class="mono-box" id="health-out" hidden></pre>
+    <div id="scan-out"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>采集服务</h3><span class="micro" id="svc-port">端口 —</span></div>
+    <dl class="kv">
+      <dt>服务</dt><dd id="svc-state">未启动</dd>
+      <dt>设备 ID</dt><dd id="svc-device-id">—</dd>
+      <dt>设备 IP</dt><dd id="svc-device-ip">—</dd>
+      <dt>设备在线</dt><dd id="svc-device-online">离线</dd>
+    </dl>
+    <div class="row" style="margin-top:1rem">
+      <button class="btn btn-primary" id="btn-svc-start">启动采集服务</button>
+      <button class="btn btn-ghost" id="btn-svc-refresh">刷新状态</button>
+      <span class="chip" id="svc-chip"><i class="dot"></i><span class="chip-t">服务离线</span></span>
+    </div>
+    <pre class="mono-box" id="svc-out" hidden></pre>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>拍照控制</h3><span class="micro" id="job-state">未开始</span></div>
+    <div class="row">
+      <label for="cap-poses">帧数</label><input class="field-input narrow" id="cap-poses" type="number" min="1">
+      <label for="cap-interval">间隔(s)</label><input class="field-input narrow" id="cap-interval" type="number" min="0.1" step="0.1">
+      <label for="cap-width">宽</label><input class="field-input narrow" id="cap-width" type="number" min="1">
+      <label for="cap-height">高</label><input class="field-input narrow" id="cap-height" type="number" min="1">
+      <label for="cap-quality">质量</label><input class="field-input narrow" id="cap-quality" type="number" min="1" max="100">
+    </div>
+    <div class="row">
+      <button class="btn btn-accent" id="btn-cap-start">开始拍照</button>
+      <button class="btn btn-ghost" id="btn-cap-stop">停止</button>
+    </div>
+    <div class="progress" id="cap-progress" hidden><i id="cap-fill"></i></div>
+    <p class="hint" id="cap-meta">未开始</p>
+    <img class="cover ph" id="cap-cover" src="assets/images/icons-image.gif" alt="最新一帧">
+    <p class="hint" id="cap-result">—</p>
+  </section>
+</main>
+
+<script type="module" src="js/connect.js"></script>
+</body>
+</html>

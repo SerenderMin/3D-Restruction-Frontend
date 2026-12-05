@@ -1,0 +1,41 @@
+{
+  "name": "recon-lab",
+  "productName": "RECON LAB",
+  "version": "1.0.0",
+  "description": "RECON LAB 影像重建档案台 — SfM 影像重建桌面客户端",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "author": "RECON LAB",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.reconlab.desktop",
+    "productName": "RECON LAB",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "index.html",
+      "connect.html",
+      "about.html",
+      "css/**",
+      "js/**",
+      "assets/**",
+      "!**/*.zip"
+    ],
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>帮助与关于 — RECON LAB</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="page">
+
+<nav class="app-nav app-nav--bar" aria-label="页面导航">
+  <span class="app-nav-brand">RECON LAB</span>
+  <a href="index.html">工作台</a>
+  <a href="connect.html">连接控制台</a>
+  <a href="about.html" class="active">帮助与关于</a>
+</nav>
+
+<main class="page-main">
+  <h1 class="page-title">帮助与关于</h1>
+  <p class="page-sub">版本信息 · 健康自检 · 操作指南。</p>
+
+  <section class="card">
+    <div class="card-h"><h3>关于</h3><span class="micro">应用信息</span></div>
+    <dl class="kv">
+      <dt>应用</dt><dd id="about-app">RECON LAB</dd>
+      <dt>版本</dt><dd id="about-ver">—</dd>
+      <dt>运行环境</dt><dd id="about-mode">浏览器模式</dd>
+      <dt>Electron</dt><dd id="about-electron">—</dd>
+      <dt>Chromium</dt><dd id="about-chrome">—</dd>
+      <dt>Node</dt><dd id="about-node">—</dd>
+      <dt>配置目录</dt><dd id="about-userdata">—</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>健康自检</h3><span class="micro">诊断</span></div>
+    <div class="row">
+      <button class="btn btn-ghost" id="about-test-backend">检测后端</button>
+      <button class="btn btn-ghost" id="about-test-capture">检测采集服务</button>
+      <span class="chip" id="about-chip"><i class="dot"></i><span class="chip-t">未检测</span></span>
+    </div>
+    <pre class="mono-box" id="about-out" hidden></pre>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>操作指南</h3><span class="micro">两条路线</span></div>
+    <h4 style="margin:0 0 .5rem">路线 A · 本地上传重建</h4>
+    <ol style="margin:0 0 1rem; padding-left:1.25rem">
+      <li>工作台点「选择图片」选多张环拍图（顺序影响重建）。</li>
+      <li>点「上传并重建」（或回车），等待进度条完成。</li>
+      <li>自动加载 GLB 模型：左键旋转 / 滚轮缩放 / 右键平移。</li>
+    </ol>
+    <h4 style="margin:0 0 .5rem">路线 B · 现场采集重建</h4>
+    <ol style="margin:0; padding-left:1.25rem">
+      <li>到「连接控制台」测试后端、启动采集服务。</li>
+      <li>点「开始拍照」，等 30 帧拍满。</li>
+      <li>回工作台左栏「已采集组」点「使用这组照片」→「开始重建」。</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>快捷键</h3><span class="micro">工作台</span></div>
+    <table class="spec">
+      <tr><th>键</th><th>动作</th></tr>
+      <tr><td>ENTER</td><td>上传并重建 / 开始重建</td></tr>
+      <tr><td>O</td><td>选择图片</td></tr>
+      <tr><td>P</td><td>导入点云</td></tr>
+      <tr><td>R</td><td>重置</td></tr>
+      <tr><td>H</td><td>帮助</td></tr>
+      <tr><td>ESC</td><td>关闭覆盖层</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h3>打开</h3><span class="micro">外链</span></div>
+    <div class="row">
+      <button class="btn btn-ghost" id="about-open-backend">打开后端地址</button>
+      <button class="btn btn-ghost" id="about-open-readme">打开仓库</button>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="js/about.js"></script>
+</body>
+</html>

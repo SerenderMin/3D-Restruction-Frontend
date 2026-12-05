@@ -1,7 +1,7 @@
 /**
  * config.js — 全局配置
  * 管理后端地址、轮询间隔、重建超时、鉴权开关、本地兜底模型路径。
- * 所有配置持久化到 localStorage['recon.prefs']，在「设置」面板修改后立即生效。
+ * 持久化优先级：Electron 磁盘 JSON（userData/prefs.json）→ 浏览器 localStorage['recon.prefs']。
  */
 
 const PREFS_KEY = 'recon.prefs';
@@ -21,27 +21,57 @@ const DEFAULTS = {
   },
 };
 
+/** 浅合并顶层字段，capture 深合并以补齐缺失项 */
+function mergePrefs(raw) {
+  const out = { ...DEFAULTS, ...(raw || {}) };
+  out.capture = { ...DEFAULTS.capture, ...((raw && raw.capture) || {}) };
+  return out;
+}
+
+/** Electron 下同步读磁盘配置（preload 暴露），否则返回 null */
+function readElectronPrefs() {
+  try {
+    if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.getPrefsSync === 'function') {
+      return window.electronAPI.getPrefsSync();
+    }
+  } catch { /* 回退 */ }
+  return null;
+}
+
 function loadPrefs() {
+  // 1) Electron：磁盘 JSON（同步、优先）
+  const disk = readElectronPrefs();
+  if (disk) return mergePrefs(disk);
+  // 2) 浏览器：localStorage
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return { ...DEFAULTS };
-    return { ...DEFAULTS, ...JSON.parse(raw) };
+    return raw ? mergePrefs(JSON.parse(raw)) : mergePrefs(null);
   } catch {
-    return { ...DEFAULTS };
+    return mergePrefs(null);
   }
 }
 
 /** 运行时可变配置对象；api/poll 等模块每次使用时读取最新值 */
 export const prefs = loadPrefs();
 
+/** 写入 localStorage + Electron 磁盘（异步、不阻塞） */
+function persistPrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* 隐私模式/配额忽略 */ }
+  try {
+    if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.setPrefs === 'function') {
+      window.electronAPI.setPrefs(prefs);
+    }
+  } catch { /* ignore */ }
+}
+
 /** 合并并持久化配置（传入部分字段即可） */
 export function savePrefs(patch = {}) {
   Object.assign(prefs, patch);
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* 隐私模式/配额忽略 */ }
+  persistPrefs();
 }
 
 /** 还原默认配置 */
 export function resetPrefs() {
-  Object.assign(prefs, DEFAULTS);
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
+  Object.assign(prefs, mergePrefs(null));
+  persistPrefs();
 }
